@@ -27,6 +27,8 @@ internal sealed partial class RunHud {
 
         Player? localPlayer = null;
         var others = Array.Empty<Player>();
+        var allSnaps = Array.Empty<InspectorPlayerSnapshot>();
+        var allySnaps = Array.Empty<InspectorPlayerSnapshot>();
         if (RunReader.Current(out var state, out var me) && me.PlayerCombatState is { } pcs) {
             localPlayer = me;
             string charId = me.Character.Id.Entry;
@@ -36,10 +38,10 @@ internal sealed partial class RunHud {
             int incomingAoe = (int)Math.Clamp(incoming, 0, 9999);
             others = state.Players.Where(p => p != me).ToArray();
             var selfSnap = InspectorPlayerSnapshot.FromPlayer(me, isSelf: true, incomingAoe);
-            var allySnaps = others.Length > 0
+            allySnaps = others.Length > 0
                 ? others.Select(p => InspectorPlayerSnapshot.FromPlayer(p, isSelf: false, incomingAoe)).ToArray()
                 : CombatPartyBar.BuildPreviewAllies(me, pcs, previewPartyCount, ko, incomingAoe);
-            var allSnaps = new InspectorPlayerSnapshot[1 + allySnaps.Length];
+            allSnaps = new InspectorPlayerSnapshot[1 + allySnaps.Length];
             allSnaps[0] = selfSnap;
             Array.Copy(allySnaps, 0, allSnaps, 1, allySnaps.Length);
             dock.DeckInspector.Sync(allSnaps, ko);
@@ -123,7 +125,9 @@ internal sealed partial class RunHud {
             : (ko ? $"대안: {alt.Label}" : $"Alt: {alt.Label}");
         string? safetyWarning = explanation?.Caveat is { Length: > 0 } cav ? cav : plan?.SafetyWarning;
 
-        dock.SyncAdvice(hero, badgeText, note, briefing, tactics, activeSteps, activeNext, activeOutcome, isRlLethal, altBtnText, safetyWarning, incoming, attacks.Length > 0, block, activeChoice, ko);
+        int localAlliesTotal = allySnaps.Length;
+        int localAlliesActing = allySnaps.Count(a => !a.Ready);
+        dock.SyncAdvice(hero, badgeText, note, briefing, tactics, activeSteps, activeNext, activeOutcome, isRlLethal, altBtnText, safetyWarning, incoming, attacks.Length > 0, block, activeChoice, ko, localAlliesActing, localAlliesTotal);
 
         bool connected = prefs?.Recent == true && !string.IsNullOrEmpty(currentClient);
         dock.SyncRlToggle(combatRlActive, connected && !isMultiplayer, ko);
@@ -239,11 +243,11 @@ internal sealed partial class RunHud {
             opened = null;
         }
         dock.ShowDetails(opened, L("전투 브리핑과 근거", "Combat briefing & details"), body, ko, evidence);
-        dock.SyncBottomBars(localPlayer, ko, activeChoice == "END_TURN", showEndTurnGuard);
+        dock.SyncBottomBars(localPlayer, allSnaps, ko, activeChoice == "END_TURN", showEndTurnGuard);
         SyncCombatHandHover(dock);
         dock.Place();
         dock.PartyBar.RefreshHighlight();
-        hider.Sync(true, others.Length > 0, dock.EnergySlotRect, dock.HandSlotRect);
+        hider.Sync(true, others.Length > 0, dock.HandSlotRect);
         dock.Marks.Set("combat", marks, obstacles, font + 1, emptyNodes, null, null, false);
         dock.Marks.SetAllyHighlight(dock.PartyBar.HoveredCreatureControl, dock.PartyBar.HoveredAllyName);
         dock.Marks.Layout(dock.PanelRect, dock.DrawerRect, dock.DrawerOpen);

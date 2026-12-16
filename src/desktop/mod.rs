@@ -44,10 +44,26 @@ pub fn run(replay_file: Option<std::path::PathBuf>) -> eframe::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let viewport = viewport.with_icon(theme::icon());
     #[cfg(target_os = "macos")]
-    let viewport = viewport
-        .with_fullsize_content_view(true)
-        .with_titlebar_shown(false)
-        .with_title_shown(false);
+    let viewport = {
+        // Leaving viewport.icon as None makes eframe inject its built-in "e" logo and overwrite
+        // the macOS Dock icon via NSApplication::setApplicationIconImage. Passing an empty
+        // IconData tells eframe to preserve the .app bundle's native SpireVisor.icns, while
+        // unbundled dev launches (cargo run) fall back to the embedded PNG icon.
+        let bundled = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.ends_with("Contents/MacOS")))
+            .unwrap_or(false);
+        let icon = if bundled {
+            egui::IconData::default()
+        } else {
+            theme::icon()
+        };
+        viewport
+            .with_icon(icon)
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false)
+    };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         viewport,

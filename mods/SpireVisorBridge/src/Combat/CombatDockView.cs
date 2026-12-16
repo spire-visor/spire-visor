@@ -158,14 +158,16 @@ internal sealed partial class CombatDockView : IDisposable {
     public readonly Button Guide = new();
     public readonly Button DetailsBtn = new();
 
-    // Bottom-left cluster: Draw pile 2-col tracker (borderless header) + compact custom Energy/Resource bar (50px)
+    // Bottom-left cluster: Draw pile 2-col tracker (borderless header) + optional Fool Quiver/Melody tray + compact Energy bar (50px)
     private readonly VBoxContainer bottomCluster = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly PileTracker drawTracker;
+    private readonly FoolResourceStrip foolStrip;
     private readonly CompactEnergyBar energyBar;
 
-    // Right cluster: Discard/Exhaust tabbed tracker (borderless header) + compact custom End Turn / Ping bar (50px)
+    // Right cluster: Discard/Exhaust tabbed tracker (borderless header) + optional Co-op End-Turn ribbon + compact End Turn / Ping bar (50px)
     private readonly VBoxContainer discardCluster = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly PileTracker discardTracker;
+    private readonly CoopEndTurnRibbon coopRibbon;
     private readonly CompactEndTurnBar endTurnBar = new();
 
     // Right-side details drawer
@@ -383,7 +385,7 @@ internal sealed partial class CombatDockView : IDisposable {
         actionRow.AddChild(DetailsBtn);
         adviceCol.AddChild(actionRow);
 
-        // Bottom-left Cluster: Draw Pile Tracker (borderless header) + compact custom Energy/Resource bar
+        // Bottom-left Cluster: Draw Pile Tracker (borderless header) + optional Fool Quiver/Melody tray + compact Energy/Resource bar
         bottomCluster.AddThemeConstantOverride("separation", 5);
         Root.AddChild(bottomCluster);
         drawTracker = new PileTracker(HoverPreview, PileType.Draw, CardHoverPreview.Placement.Right, savedDrawCollapsed, collapsed => {
@@ -391,10 +393,12 @@ internal sealed partial class CombatDockView : IDisposable {
             Place();
         }, Place, onDeckClick: () => DeckInspector.ToggleSelf());
         drawTracker.AttachTo(bottomCluster);
+        foolStrip = new FoolResourceStrip(InfoTooltip, () => dockBounds.End.X);
+        bottomCluster.AddChild(foolStrip.Root);
         energyBar = new CompactEnergyBar(InfoTooltip, () => dockBounds.End.X);
         bottomCluster.AddChild(energyBar.Root);
 
-        // Right Cluster: Discard / Exhaust tabbed tracker (borderless header) + compact custom End Turn / Ping bar
+        // Right Cluster: Discard / Exhaust tabbed tracker (borderless header) + optional Co-op End-Turn ribbon + compact End Turn / Ping bar
         discardCluster.AddThemeConstantOverride("separation", 5);
         Root.AddChild(discardCluster);
         discardTracker = new PileTracker(HoverPreview, PileType.Discard, CardHoverPreview.Placement.Left, savedDiscardCollapsed, collapsed => {
@@ -402,6 +406,8 @@ internal sealed partial class CombatDockView : IDisposable {
             Place();
         }, Place, secondaryType: PileType.Exhaust);
         discardTracker.AttachTo(discardCluster);
+        coopRibbon = new CoopEndTurnRibbon(InfoTooltip);
+        discardCluster.AddChild(coopRibbon.Root);
         discardCluster.AddChild(endTurnBar.Root);
 
         // Right-side details drawer
@@ -461,7 +467,9 @@ internal sealed partial class CombatDockView : IDisposable {
         drawerHeading.AddThemeFontSizeOverride("font_size", desired + 3);
         drawTracker.SetFontSize(desired);
         discardTracker.SetFontSize(desired);
+        foolStrip.SetFontSize(desired);
         energyBar.SetFontSize(desired);
+        coopRibbon.SetFontSize(desired);
         endTurnBar.SetFontSize(desired);
         foreach (var step in stepPool) step.Text.AddThemeFontSizeOverride("font_size", sub);
         HoverPreview.SetFontSize(desired);
@@ -554,7 +562,8 @@ internal sealed partial class CombatDockView : IDisposable {
         HudBriefing? briefing, HudLiveTactics? tactics,
         HudStep[] steps, int nextIdx, HudCombatOutcome? outcome,
         bool isRlLethal, string? altButtonText, string? safetyWarning,
-        long incoming, bool hasAttacks, long block, string? choice, bool ko) {
+        long incoming, bool hasAttacks, long block, string? choice, bool ko,
+        int localAlliesActing = 0, int localAlliesTotal = 0) {
         bool hasBriefing = briefing != null;
         int nextCardStyle = isRlLethal ? 2 : (hasBriefing || choice != null) ? 1 : 0;
         if (appliedAdviceCardStyle != nextCardStyle) {
@@ -588,18 +597,20 @@ internal sealed partial class CombatDockView : IDisposable {
         }
         vitalsRow.Visible = incomingWrap.Visible || block > 0;
 
-        // Layer 1 Multiplayer Ally Status
-        bool showAllies = tactics != null && tactics.AlliesTotal > 0;
+        // Live Multiplayer Ally Status (prefer live local bridge count so it stays visible even after local End Turn or without desktop app)
+        int alliesTotal = localAlliesTotal > 0 ? localAlliesTotal : (tactics?.AlliesTotal ?? 0);
+        int alliesActing = localAlliesTotal > 0 ? localAlliesActing : (tactics?.AlliesActing ?? 0);
+        bool showAllies = alliesTotal > 0;
         allyStatusRow.Visible = showAllies;
         if (showAllies) {
-            if (tactics!.AlliesActing > 0) {
+            if (alliesActing > 0) {
                 HudIcons.SetTexture(allyStatusIcon, HudIcons.CoopCrest);
                 HudStyle.SetText(allyStatusLabel, ko
-                    ? $"아군 {tactics.AlliesActing}/{tactics.AlliesTotal} 행동 중"
-                    : $"Allies acting: {tactics.AlliesActing}/{tactics.AlliesTotal}");
+                    ? $"아군 {alliesActing}/{alliesTotal} 행동 중"
+                    : $"Allies acting: {alliesActing}/{alliesTotal}");
                 allyStatusLabel.AddThemeColorOverride("font_color", HudStyle.Skill.Lightened(.18f));
             } else {
-                HudIcons.SetTexture(allyStatusIcon, HudIcons.CheckMark);
+                HudIcons.SetTexture(allyStatusIcon, HudSkins.CoopReadyBadgeTex ?? HudIcons.CheckMark);
                 HudStyle.SetText(allyStatusLabel, ko ? "아군 전원 턴 완료" : "All allies ready");
                 allyStatusLabel.AddThemeColorOverride("font_color", HudStyle.Positive);
             }
@@ -758,16 +769,21 @@ internal sealed partial class CombatDockView : IDisposable {
     public void SyncDiscardPile(CardPile discardPile, CardPile? exhaustPile, bool ko, string? characterId = null) =>
         discardTracker.Sync(discardPile, exhaustPile, ko, characterId);
 
-    public void SyncBottomBars(Player? localPlayer, bool ko, bool recommendEndTurn, bool showGuard) {
+    public void SyncBottomBars(Player? localPlayer, IReadOnlyList<InspectorPlayerSnapshot> allPlayers, bool ko, bool recommendEndTurn, bool showGuard) {
         lastRecommendEndTurn = recommendEndTurn;
         lastShowGuard = showGuard;
+        foolStrip.Sync(localPlayer, ko);
         energyBar.Sync(localPlayer, ko);
+        coopRibbon.Sync(allPlayers, ko);
         endTurnBar.Sync(localPlayer, ko, recommendEndTurn, showGuard);
     }
 
-    public void RefreshBottomBars(Player? localPlayer, bool ko) {
+    public void RefreshBottomBars(Player? localPlayer, IReadOnlyList<Player>? livePlayers, bool ko) {
+        bool relayout = foolStrip.Sync(localPlayer, ko);
         energyBar.Sync(localPlayer, ko);
+        coopRibbon.RefreshLive(livePlayers);
         endTurnBar.Sync(localPlayer, ko, lastRecommendEndTurn, lastShowGuard);
+        if (relayout) Place();
     }
 
     public void SyncShortcutTooltip(bool ko, bool waiting, bool hasExplanation, bool hasAlt, string model) {
@@ -819,16 +835,18 @@ internal sealed partial class CombatDockView : IDisposable {
         float topHeight = topCluster.GetCombinedMinimumSize().Y;
         topCluster.Size = new Vector2(width, topHeight);
 
-        // Soft edge scrim stops cleanly above the compact Energy bar (and shrinks when draw pile is collapsed)
+        // Soft edge scrim stops cleanly above the compact bottom bars (and shrinks when draw pile is collapsed)
+        float foolExtraH = foolStrip.Visible ? FoolResourceStrip.TrayHeight + 5f : 0f;
         scrim.Position = new Vector2(0, topY - 4f);
-        float fullScrimH = Math.Max(100f, size.Y - topY - bottomMargin - CompactEnergyBar.BarHeight - 2f);
+        float fullScrimH = Math.Max(100f, size.Y - topY - bottomMargin - CompactEnergyBar.BarHeight - foolExtraH - 2f);
         float scrimH = drawTracker.Collapsed ? Math.Min(fullScrimH, Math.Max(100f, topHeight + 18f)) : fullScrimH;
         scrim.Size = new Vector2(width + leftMargin + 36f, scrimH);
 
-        // 2. Place bottom-left cluster (Draw Pile 2-col tracker with borderless header + compact Energy bar)
+        // 2. Place bottom-left cluster (Draw Pile 2-col tracker + optional Fool Quiver/Melody tray + compact Energy bar)
+        foolStrip.Root.CustomMinimumSize = new Vector2(width, FoolResourceStrip.TrayHeight);
         energyBar.Root.CustomMinimumSize = new Vector2(width, CompactEnergyBar.BarHeight);
         float availableMid = Math.Max(80f, (size.Y - bottomMargin) - (topY + topHeight) - 14f);
-        float headerAndSlot = drawTracker.HeaderBar.GetCombinedMinimumSize().Y + CompactEnergyBar.BarHeight + 12f;
+        float headerAndSlot = drawTracker.HeaderBar.GetCombinedMinimumSize().Y + foolExtraH + CompactEnergyBar.BarHeight + 12f;
         float maxDrawScroll = Math.Max(56f, availableMid - headerAndSlot);
         drawTracker.LayoutScroll(width, maxDrawScroll);
 
@@ -851,14 +869,16 @@ internal sealed partial class CombatDockView : IDisposable {
         DeckInspector.Place();
 
         // 4. Right column:
-        //    - Bottom-right corner: compact End Turn (+ Co-op Ping) bar inside discardCluster
+        //    - Bottom-right corner: optional Co-op End-Turn ribbon + compact End Turn (+ Co-op Ping) bar inside discardCluster
         //    - Immediately above: Discard / Exhaust tabbed tracker with borderless bottom tab bar
         //    - Top-right: Hover-only Enemy Intent & Buff/Debuff Intel card
+        float coopExtraH = coopRibbon.Visible ? CoopEndTurnRibbon.RibbonHeight + 5f : 0f;
+        coopRibbon.Root.CustomMinimumSize = new Vector2(rightWidth, CoopEndTurnRibbon.RibbonHeight);
         endTurnBar.Root.CustomMinimumSize = new Vector2(rightWidth, CompactEndTurnBar.BarHeight);
         float rightTopY = topY;
         float rightBottomY = size.Y - bottomMargin;
         float rightAvailable = Math.Max(90f, rightBottomY - rightTopY);
-        float discardFooterH = discardTracker.HeaderBar.GetCombinedMinimumSize().Y + CompactEndTurnBar.BarHeight + 12f;
+        float discardFooterH = discardTracker.HeaderBar.GetCombinedMinimumSize().Y + coopExtraH + CompactEndTurnBar.BarHeight + 12f;
         float maxDiscardScroll = Math.Max(0f, rightAvailable - discardFooterH);
         discardTracker.LayoutScroll(rightWidth, maxDiscardScroll);
 
@@ -875,7 +895,8 @@ internal sealed partial class CombatDockView : IDisposable {
         if (rightScrim.Visible) {
             float rightScrimW = rightWidth + rightMargin + 34f;
             float rightScrimTop = Math.Max(topY - 4f, discardY - 8f);
-            float rightScrimBottom = Math.Min(rightBottomY - CompactEndTurnBar.BarHeight, discardY + discardHeight - CompactEndTurnBar.BarHeight);
+            float rightScrimBottom = Math.Min(rightBottomY - CompactEndTurnBar.BarHeight - coopExtraH,
+                discardY + discardHeight - CompactEndTurnBar.BarHeight - coopExtraH);
             rightScrim.Position = new Vector2(size.X - rightScrimW, rightScrimTop);
             rightScrim.Size = new Vector2(rightScrimW, Math.Max(32f, rightScrimBottom - rightScrimTop));
         }

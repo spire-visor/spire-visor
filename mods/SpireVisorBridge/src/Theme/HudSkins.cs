@@ -18,6 +18,7 @@ internal static class HudSkins {
     public static Texture2D? PanelFrameTex => LoadUi("panel_frame");
     public static Texture2D? PanelGoldTex => LoadUi("panel_frame_gold");
     public static Texture2D? PanelDangerTex => LoadUi("panel_frame_danger");
+    public static Texture2D? PanelReadyTex => LoadUi("panel_frame_ready");
     public static Texture2D? ButtonSlateTex => LoadUi("button_slate");
     public static Texture2D? ButtonGoldTex => LoadUi("button_gold");
     public static Texture2D? ButtonCrimsonTex => LoadUi("button_crimson");
@@ -27,8 +28,18 @@ internal static class HudSkins {
     public static Texture2D? ListRowTex => LoadUi("list_row");
     public static Texture2D? ListRowHoverTex => LoadUi("list_row_hover");
     public static Texture2D? CombatEnergyBarTex => LoadUi("combat_energy_bar");
+    public static Texture2D? CombatFoolTrayTex => LoadUi("combat_fool_tray");
+    public static Texture2D? FoolArrowReadyTex => LoadUi("fool_arrow_ready");
+    public static Texture2D? FoolArrowAwayTex => LoadUi("fool_arrow_away");
+    public static Texture2D? FoolMelodyWahTex => LoadUi("fool_melody_wah");
+    public static Texture2D? FoolMelodyChoTex => LoadUi("fool_melody_cho");
+    public static Texture2D? FoolMelodyKiTex => LoadUi("fool_melody_ki");
     public static Texture2D? CombatEndTurnSlateTex => LoadUi("combat_endturn_slate");
     public static Texture2D? CombatEndTurnGoldTex => LoadUi("combat_endturn_gold");
+    public static Texture2D? CoopReadyRibbonTex => LoadUi("coop_ready_ribbon");
+    public static Texture2D? CoopReadyBadgeTex => LoadUi("coop_ready_badge");
+    public static Texture2D? CoopVoteRingReadyTex => LoadUi("coop_vote_ring_ready");
+    public static Texture2D? CoopVoteRingWaitTex => LoadUi("coop_vote_ring_wait");
     public static Texture2D? CombatStarTex => LoadUi("orb_star") ?? HudIcons.Star;
 
     public static Texture2D? CombatOrbTex(string? characterId) {
@@ -42,6 +53,7 @@ internal static class HudSkins {
                 "defect" or "the_defect" or "robot" => "orb_defect",
                 "necrobinder" or "the_necrobinder" or "necro" => "orb_necrobinder",
                 "regent" or "the_regent" => "orb_regent",
+                "fool" or "the_fool" => "orb_fool",
                 _ => null
             };
             if (key != null && LoadUi(key) is { } orb) return orb;
@@ -248,8 +260,8 @@ internal static class HudSkins {
             return NinePatch(ButtonGoldTex, 8, 8, 8, 8, padH, padV,
                 new Color(0.94f, 0.92f, 0.88f, 0.97f), HudStyle.Warm, HudStyle.Gold);
         if (ready)
-            return NinePatch(PanelFrameTex, 10, 10, 10, 10, padH, padV,
-                new Color(0.86f, 1.08f, 0.96f, 0.97f), new Color("#132828ea"), HudStyle.Positive);
+            return NinePatch(PanelReadyTex, 12, 12, 12, 12, padH, padV,
+                new Color(1f, 1f, 1f, 0.98f), new Color("#112824f0"), HudStyle.Positive);
         return NinePatch(PanelFrameTex, 10, 10, 10, 10, padH, padV,
             new Color(1f, 1f, 1f, 0.96f), HudStyle.StsTeal, HudStyle.StsRim);
     }

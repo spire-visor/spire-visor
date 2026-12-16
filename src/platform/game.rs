@@ -104,10 +104,10 @@ pub fn game_dir() -> Option<PathBuf> {
     {
         return manifest_game(Path::new(&manifest));
     }
-    let mut roots = Vec::new();
     #[cfg(windows)]
-    {
+    let roots = {
         use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        let mut roots = Vec::new();
         if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam") {
             if let Ok(path) = key.get_value::<String, _>("SteamPath") {
                 roots.push(path.into());
@@ -118,11 +118,12 @@ pub fn game_dir() -> Option<PathBuf> {
                 roots.push(PathBuf::from(dir).join("Steam"));
             }
         }
-    }
+        roots
+    };
     #[cfg(target_os = "macos")]
-    roots.push(home_dir().join("Library/Application Support/Steam"));
+    let roots = vec![home_dir().join("Library/Application Support/Steam")];
     #[cfg(target_os = "linux")]
-    roots.push(home_dir().join(".local/share/Steam"));
+    let roots = vec![home_dir().join(".local/share/Steam")];
     let mut libraries = roots.clone();
     for root in &roots {
         if let Ok(text) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {

@@ -61,6 +61,13 @@ internal sealed class CombatPartyBar : IDisposable {
         private static readonly StyleBox BtnNormal = HudSkins.OctaChip(new Color("#0d1a22cc"), 7, 2);
         private static readonly StyleBox BtnHover = HudSkins.OctaChip(new Color("#293f4cee"), 7, 2);
         private static readonly StyleBox BtnOpen = HudSkins.OctaChip(new Color("#4a3619f2"), 7, 2);
+        private static readonly StyleBox ReadyChipStyle = new StyleBoxFlat {
+            BgColor = new Color("#123b2fe8"),
+            BorderColor = new Color("#3ee8a0"),
+            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 1, ContentMarginBottom = 1
+        };
 
         public readonly PanelContainer Panel = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Stop };
         public readonly TextureRect Portrait = new() {
@@ -69,14 +76,23 @@ internal sealed class CombatPartyBar : IDisposable {
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        public readonly TextureRect ReadyBadge = HudIcons.MakeIcon(HudIcons.CheckMark, 13);
+        public readonly TextureRect ReadyBadge = HudIcons.MakeIcon(HudSkins.CoopReadyBadgeTex ?? HudIcons.CheckMark, 15);
         public readonly Label Name = HudStyle.OutlinedLabel(true, 2);
+        public readonly PanelContainer ReadyPill = new() {
+            Visible = false,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        public readonly Label ReadyPillLabel = HudStyle.OutlinedLabel(true, 2);
         public readonly HBoxContainer EnergyWrap = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
         public readonly TextureRect EnergyIcon = HudIcons.MakeIcon(HudIcons.Energy(), 15);
         public readonly Label Energy = HudStyle.OutlinedLabel(true, 2);
         public readonly HBoxContainer StarWrap = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         public readonly TextureRect StarIcon = HudIcons.MakeIcon(HudIcons.Star, 14);
         public readonly Label Stars = HudStyle.OutlinedLabel(true, 2);
+        public readonly HBoxContainer ArrowWrap = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        public readonly TextureRect ArrowIcon = HudIcons.MakeIcon(HudSkins.FoolArrowReadyTex, 14);
+        public readonly Label Arrows = HudStyle.OutlinedLabel(true, 2);
         public readonly Button InspectBtn = new() {
             FocusMode = Control.FocusModeEnum.None,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
@@ -91,7 +107,9 @@ internal sealed class CombatPartyBar : IDisposable {
 
         public Player? Player;
         public string DisplayName = "";
+        public ulong FlashUntilMs;
         private bool ready;
+        private bool hasObservedReady;
         private bool highlighted;
         private bool selected;
         private (bool Ready, bool Highlighted, bool Selected)? appliedStyle;
@@ -123,18 +141,27 @@ internal sealed class CombatPartyBar : IDisposable {
             ReadyBadge.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
             ReadyBadge.GrowHorizontal = Control.GrowDirection.Begin;
             ReadyBadge.GrowVertical = Control.GrowDirection.Begin;
+            ReadyBadge.OffsetLeft = -13f;
+            ReadyBadge.OffsetTop = -13f;
+            ReadyBadge.OffsetRight = 2f;
+            ReadyBadge.OffsetBottom = 2f;
             ReadyBadge.Visible = false;
             avatar.AddChild(ReadyBadge);
             topRow.AddChild(avatar);
 
             Name.Text = name;
-            Name.CustomMinimumSize = new Vector2(72, 0);
+            Name.CustomMinimumSize = new Vector2(60, 0);
             Name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             Name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             Name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             Name.ClipText = true;
             Name.AddThemeColorOverride("font_color", StsCream);
             topRow.AddChild(Name);
+
+            ReadyPill.AddThemeStyleboxOverride("panel", ReadyChipStyle);
+            ReadyPillLabel.AddThemeColorOverride("font_color", new Color("#a8ffd8"));
+            ReadyPill.AddChild(ReadyPillLabel);
+            topRow.AddChild(ReadyPill);
 
             EnergyWrap.AddThemeConstantOverride("separation", 3);
             EnergyWrap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -151,6 +178,14 @@ internal sealed class CombatPartyBar : IDisposable {
             Stars.AddThemeColorOverride("font_color", HudStyle.Star);
             StarWrap.AddChild(Stars);
             topRow.AddChild(StarWrap);
+
+            ArrowWrap.AddThemeConstantOverride("separation", 2);
+            ArrowWrap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            ArrowWrap.AddChild(ArrowIcon);
+            Arrows.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            Arrows.AddThemeColorOverride("font_color", HudStyle.Positive.Lightened(.15f));
+            ArrowWrap.AddChild(Arrows);
+            topRow.AddChild(ArrowWrap);
 
             InspectBtn.AddThemeStyleboxOverride("normal", BtnNormal);
             InspectBtn.AddThemeStyleboxOverride("hover", BtnHover);
@@ -178,7 +213,16 @@ internal sealed class CombatPartyBar : IDisposable {
             Powers.AddChild(MorePowers);
         }
 
-        public void SetReady(bool value) { ready = value; ApplyStyle(); }
+        public void SetReady(bool value, bool ko) {
+            if (hasObservedReady && !ready && value)
+                FlashUntilMs = Time.GetTicksMsec() + 550;
+            hasObservedReady = true;
+            ready = value;
+            ReadyBadge.Visible = value;
+            ReadyPill.Visible = value;
+            if (value) HudStyle.SetText(ReadyPillLabel, ko ? "✓ 완료" : "✓ Ready");
+            ApplyStyle();
+        }
         public void SetHighlighted(bool value) { highlighted = value; ApplyStyle(); }
         public void SetSelected(bool value) { selected = value; ApplyStyle(); }
 
@@ -188,7 +232,9 @@ internal sealed class CombatPartyBar : IDisposable {
             appliedStyle = next;
             Panel.AddThemeStyleboxOverride("panel",
                 selected ? SelectedRow : highlighted ? HighlightRow : ready ? ReadyRow : NormalRow);
-            Name.AddThemeColorOverride("font_color", selected || highlighted ? HudStyle.Gold.Lightened(.2f) : StsCream);
+            Name.AddThemeColorOverride("font_color",
+                selected || highlighted ? HudStyle.Gold.Lightened(.2f)
+                : ready ? new Color("#d9ffec") : StsCream);
             InspectBtn.AddThemeStyleboxOverride("normal", selected ? BtnOpen : BtnNormal);
             InspectBtn.AddThemeColorOverride("font_color", selected ? HudStyle.Gold : HudStyle.Ink);
         }
@@ -196,8 +242,10 @@ internal sealed class CombatPartyBar : IDisposable {
         public void SetFontSize(int size) {
             int s = Math.Max(11, size - 1);
             Name.AddThemeFontSizeOverride("font_size", s);
+            ReadyPillLabel.AddThemeFontSizeOverride("font_size", Math.Max(10, size - 3));
             Energy.AddThemeFontSizeOverride("font_size", Math.Max(11, size - 2));
             Stars.AddThemeFontSizeOverride("font_size", Math.Max(11, size - 2));
+            Arrows.AddThemeFontSizeOverride("font_size", Math.Max(11, size - 2));
             HpBar.SetFontSize(Math.Max(11, size - 2));
             MorePowers.AddThemeFontSizeOverride("font_size", Math.Max(10, size - 3));
             InspectBtn.AddThemeFontSizeOverride("font_size", Math.Max(10, size - 3));
@@ -290,23 +338,30 @@ internal sealed class CombatPartyBar : IDisposable {
             ui.Player = ally.Player;
             ui.DisplayName = ally.Name;
             HudIcons.SetTexture(ui.Portrait, ally.CharacterIcon);
+            HudIcons.SetTexture(ui.ReadyBadge, HudSkins.CoopReadyBadgeTex ?? HudIcons.CheckMark);
             HudStyle.SetText(ui.Name, ally.Name);
-            ui.ReadyBadge.Visible = ally.Ready;
-            ui.SetReady(ally.Ready);
+            ui.SetReady(ally.Ready, ko);
             ui.SetSelected(sel == ally.Id);
 
             ui.HpBar.SetValues(ally.Hp, ally.MaxHp, ally.Block, ally.IncomingDamage);
 
-            ui.EnergyWrap.Visible = ally.HasCombatState;
+            ui.EnergyWrap.Visible = ally.HasCombatState && !ally.Ready;
             if (ally.HasCombatState) {
                 var eTex = HudIcons.Energy(ally.CharacterId);
                 HudIcons.SetTexture(ui.EnergyIcon, eTex);
                 HudStyle.SetText(ui.Energy, $"{ally.Energy}/{ally.MaxEnergy}");
                 ui.Energy.AddThemeColorOverride("font_color", ally.Energy <= 0 ? HudStyle.Muted : HudStyle.EnergyRim);
-                ui.StarWrap.Visible = ally.ShowStars;
-                if (ally.ShowStars) HudStyle.SetText(ui.Stars, ally.Stars.ToString());
+                ui.StarWrap.Visible = !ally.Ready && ally.ShowStars;
+                if (ui.StarWrap.Visible) HudStyle.SetText(ui.Stars, ally.Stars.ToString());
+                ui.ArrowWrap.Visible = !ally.Ready && ally.ArrowsTotal > 0;
+                if (ui.ArrowWrap.Visible) {
+                    HudIcons.SetTexture(ui.ArrowIcon, HudSkins.FoolArrowReadyTex);
+                    HudStyle.SetText(ui.Arrows, $"{ally.ArrowsAvailable}/{ally.ArrowsTotal}");
+                    ui.Arrows.AddThemeColorOverride("font_color", ally.ArrowsAvailable > 0 ? HudStyle.Positive.Lightened(.16f) : HudStyle.Muted);
+                }
             } else {
                 ui.StarWrap.Visible = false;
+                ui.ArrowWrap.Visible = false;
             }
 
             ui.Powers.Visible = ally.Powers.Length > 0;
@@ -481,8 +536,18 @@ internal sealed class CombatPartyBar : IDisposable {
 
         NCreature? hoveredCardCreature = null;
         string hoveredName = "";
+        ulong nowMs = Time.GetTicksMsec();
 
         foreach (var ui in rows.Values) {
+            if (GodotObject.IsInstanceValid(ui.Panel)) {
+                if (ui.FlashUntilMs > nowMs) {
+                    float t = (ui.FlashUntilMs - nowMs) / 550f;
+                    ui.Panel.Modulate = new Color(1f + t * 0.10f, 1f + t * 0.34f, 1f + t * 0.22f, 1f);
+                } else if (ui.FlashUntilMs != 0) {
+                    ui.FlashUntilMs = 0;
+                    ui.Panel.Modulate = Colors.White;
+                }
+            }
             bool panelHovered = GodotObject.IsInstanceValid(ui.Panel) && ui.Panel.Visible
                 && ui.Panel.GetGlobalRect().HasPoint(mouse);
             NCreature? creatureNode = null;

@@ -26,7 +26,7 @@ internal sealed record InspectorPlayerSnapshot(
     bool ShowStars, int Stars, InspectorPowerSnapshot[] Powers, IReadOnlyList<CardModel> Hand,
     InspectorRelicSnapshot[] Relics, InspectorPotionSnapshot[] Potions, int PotionCapacity,
     IReadOnlyList<CardModel> Deck, IReadOnlyList<CardModel> DrawCards, IReadOnlyList<CardModel> DiscardCards, IReadOnlyList<CardModel> ExhaustCards,
-    CardPile? DeckPile, int IncomingDamage = 0) {
+    CardPile? DeckPile, int IncomingDamage = 0, int ArrowsAvailable = 0, int ArrowsTotal = 0) {
 
     public static InspectorPlayerSnapshot FromPlayer(Player player, bool isSelf, int incomingAoeDamage = 0) {
         string name = RunReader.Text(
@@ -82,6 +82,13 @@ internal sealed record InspectorPlayerSnapshot(
         var deckPile = player.Deck;
         var deckCards = deckPile?.Cards ?? (IReadOnlyList<CardModel>)Array.Empty<CardModel>();
         bool showStars = pcs != null && (player.Character.ShouldAlwaysShowStarCounter || pcs.Stars > 0);
+        int arrowsAvailable = 0, arrowsTotal = 0;
+        if (pcs != null) {
+            try {
+                arrowsTotal = pcs.Arrows.Count;
+                arrowsAvailable = pcs.AvailableArrowCount;
+            } catch (Exception) { }
+        }
 
         return new InspectorPlayerSnapshot(
             player.NetId, isSelf, player, name, charId, charTitle, icon, ready,
@@ -89,7 +96,7 @@ internal sealed record InspectorPlayerSnapshot(
             hasCombat, pcs?.Energy ?? 0, pcs?.MaxEnergy ?? 0,
             showStars, pcs?.Stars ?? 0, powers, hand,
             relics, potions, potionCap, deckCards, drawCards, discardCards, exhaustCards, deckPile,
-            hasCombat ? incomingAoeDamage : 0);
+            hasCombat ? incomingAoeDamage : 0, arrowsAvailable, arrowsTotal);
     }
 
     public static InspectorRelicSnapshot SnapshotRelic(RelicModel relic) {

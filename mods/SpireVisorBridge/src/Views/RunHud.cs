@@ -616,9 +616,9 @@ internal sealed partial class RunHud {
                 hider.Restore();
                 return;
             }
-            hider.RefreshLayout(dock.EnergySlotRect, dock.HandSlotRect);
-            Player? livePlayer = RunReader.Current(out _, out var lp) ? lp : null;
-            dock.RefreshBottomBars(livePlayer, combatKo);
+            hider.RefreshLayout(dock.HandSlotRect);
+            bool hasLive = RunReader.Current(out var liveRun, out var lp);
+            dock.RefreshBottomBars(hasLive ? lp : null, hasLive ? liveRun.Players : null, combatKo);
             dock.PartyBar.RefreshHighlight();
             dock.HoverPreview.RefreshPosition();
             SyncCombatHandHover(dock);

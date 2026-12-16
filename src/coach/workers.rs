@@ -17,6 +17,7 @@ use std::sync::{
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[allow(clippy::large_enum_variant)]
 pub(super) enum RlJob {
     Evaluate {
         rev: u64,
