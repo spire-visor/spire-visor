@@ -41,6 +41,21 @@ const EMBEDDED_MANIFEST: &str = r#"{
       ]
     },
     {
+      "id": "fool-v0115",
+      "title": "Instinct, The Fool on v0.115.0, fool-v0114 plus 330M decisions",
+      "game_version": "v0.115.0",
+      "files": [
+        {
+          "name": "fool_e2e_v0115_d330_ema0999.e2ew",
+          "role": "run",
+          "dest": "sts2-pycli/data/e2e",
+          "sha256": "cceb659d5ca743c407262d20af21650be49799c15169dbb34292d896afdf640e",
+          "bytes": 21205008,
+          "tag": "weights-2026-12-13"
+        }
+      ]
+    },
+    {
       "id": "fool-v0114",
       "title": "Instinct, The Fool on v0.114.0 (the rework), 1.65B decisions",
       "game_version": "v0.114.0",
@@ -59,7 +74,7 @@ const EMBEDDED_MANIFEST: &str = r#"{
 }"#;
 
 /// Active net IDs Spire Visor downloads and serves by default.
-pub const REQUIRED_NETS: [&str; 2] = ["allchar", "fool-v0114"];
+pub const REQUIRED_NETS: [&str; 3] = ["allchar", "fool-v0115", "fool-v0114"];
 /// Optional fallback net for older v0.113.0 The Fool games.
 pub const OPTIONAL_FOOL_V0113: &str = "fool";
 
@@ -99,6 +114,7 @@ pub struct WeightPaths {
     pub main: Option<PathBuf>,
     pub fool_v0113: Option<PathBuf>,
     pub fool_v0114: Option<PathBuf>,
+    pub fool_v0115: Option<PathBuf>,
     pub manifest_tag: String,
 }
 
@@ -107,6 +123,9 @@ impl WeightPaths {
         let mut out = Vec::new();
         if self.main.is_some() {
             out.push("allchar".into());
+        }
+        if self.fool_v0115.is_some() {
+            out.push("fool-v0115".into());
         }
         if self.fool_v0114.is_some() {
             out.push("fool-v0114".into());
@@ -118,7 +137,10 @@ impl WeightPaths {
     }
 
     pub fn any_available(&self) -> bool {
-        self.main.is_some() || self.fool_v0114.is_some() || self.fool_v0113.is_some()
+        self.main.is_some()
+            || self.fool_v0115.is_some()
+            || self.fool_v0114.is_some()
+            || self.fool_v0113.is_some()
     }
 }
 
@@ -150,6 +172,7 @@ fn run_file(net: &NetEntry) -> Option<&WeightFile> {
 fn canonical_filename(net_id: &str) -> Option<&'static str> {
     match net_id {
         "allchar" => Some("allchar.e2ew"),
+        "fool-v0115" => Some("fool-v0115.e2ew"),
         "fool-v0114" => Some("fool-v0114.e2ew"),
         "fool" => Some("fool-v0113.e2ew"),
         _ => None,
@@ -159,6 +182,7 @@ fn canonical_filename(net_id: &str) -> Option<&'static str> {
 fn expected_game_version(net_id: &str) -> Option<&'static str> {
     match net_id {
         "allchar" => Some(sts2_e2e::env::GAME_VERSION),
+        "fool-v0115" => Some(sts2_advisor::instinct_advisor::FOOL_V0115_GAME_VERSION),
         "fool-v0114" => Some(sts2_advisor::instinct_advisor::FOOL_V0114_GAME_VERSION),
         "fool" => Some(sts2_advisor::instinct_advisor::FOOL_GAME_VERSION),
         _ => None,
@@ -253,6 +277,7 @@ pub fn resolve_local_weights(data_dir: &Path) -> WeightPaths {
 
     WeightPaths {
         main: find_net("allchar"),
+        fool_v0115: find_net("fool-v0115"),
         fool_v0114: find_net("fool-v0114"),
         fool_v0113: find_net(OPTIONAL_FOOL_V0113),
         manifest_tag,
@@ -403,6 +428,7 @@ pub fn sync_weights(
         let local = resolve_local_weights(data_dir);
         let existing_match = match net_id {
             "allchar" => local.main.as_deref(),
+            "fool-v0115" => local.fool_v0115.as_deref(),
             "fool-v0114" => local.fool_v0114.as_deref(),
             _ => None,
         }

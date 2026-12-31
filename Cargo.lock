@@ -3678,7 +3678,7 @@ dependencies = [
 
 [[package]]
 name = "spire-visor"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "bcdec_rs",
  "eframe",
@@ -3758,7 +3758,7 @@ dependencies = [
 [[package]]
 name = "sts2-advisor"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "flate2",
  "serde",
@@ -3777,7 +3777,7 @@ dependencies = [
 [[package]]
 name = "sts2-content"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "rand 0.8.8",
  "smallvec",
@@ -3788,7 +3788,7 @@ dependencies = [
 [[package]]
 name = "sts2-core"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "ahash",
  "arc-swap",
@@ -3796,6 +3796,7 @@ dependencies = [
  "rand_xoshiro",
  "serde",
  "serde_json",
+ "sha2",
  "smallvec",
  "sts2-srchash",
  "thiserror 1.0.69",
@@ -3805,11 +3806,12 @@ dependencies = [
 [[package]]
 name = "sts2-e2e"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "half",
  "serde",
  "serde_json",
+ "sha2",
  "smallvec",
  "sts2-content",
  "sts2-core",
@@ -3822,7 +3824,7 @@ dependencies = [
 [[package]]
 name = "sts2-mcts"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "ahash",
  "getrandom 0.2.17",
@@ -3839,7 +3841,7 @@ dependencies = [
 [[package]]
 name = "sts2-runai"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "getrandom 0.2.17",
  "lru",
@@ -3861,12 +3863,12 @@ dependencies = [
 [[package]]
 name = "sts2-srchash"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 
 [[package]]
 name = "sts2-vocab"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "sts2-core",
  "sts2-srchash",
@@ -3875,7 +3877,7 @@ dependencies = [
 [[package]]
 name = "sts2-wire"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "serde",
  "serde_json",
@@ -3890,7 +3892,7 @@ dependencies = [
 [[package]]
 name = "sts2-workbench"
 version = "0.0.1"
-source = "git+https://github.com/tfriedel/spire-mentor.git?rev=bdaa111ffd9ef42c33a8837c19222776d7e8f9e2#bdaa111ffd9ef42c33a8837c19222776d7e8f9e2"
+source = "git+https://github.com/tfriedel/spire-mentor.git?rev=5ef4abfb6173f089ced47fa24728682773070fe8#5ef4abfb6173f089ced47fa24728682773070fe8"
 dependencies = [
  "crc32fast",
  "rand 0.8.8",

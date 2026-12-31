@@ -32,7 +32,19 @@ fn starter_deck() -> serde_json::Value {
     ])
 }
 
+/// Real nets for the weight-dependent tests: the canonical files under
+/// `SPIRE_VISOR_TEST_MODELS`, or the gitignored `ext/spire-mentor` checkout.
 fn dev_weights_if_present() -> Option<WeightPaths> {
+    if let Some(dir) = std::env::var_os("SPIRE_VISOR_TEST_MODELS").map(PathBuf::from) {
+        let net = |name: &str| Some(dir.join(name)).filter(|p| p.is_file());
+        return Some(WeightPaths {
+            main: Some(net("allchar.e2ew").expect("allchar.e2ew in SPIRE_VISOR_TEST_MODELS")),
+            fool_v0115: net("fool-v0115.e2ew"),
+            fool_v0114: net("fool-v0114.e2ew"),
+            fool_v0113: net("fool-v0113.e2ew"),
+            manifest_tag: "test".into(),
+        });
+    }
     let main =
         PathBuf::from("ext/spire-mentor/sts2-pycli/data/e2e/allchar_e2e_d11000_ema0999.e2ew");
     if !main.is_file() {
@@ -43,6 +55,7 @@ fn dev_weights_if_present() -> Option<WeightPaths> {
     Some(WeightPaths {
         main: Some(main),
         fool_v0114: fool114.is_file().then_some(fool114),
+        fool_v0115: None,
         fool_v0113: None,
         manifest_tag: "dev".into(),
     })
@@ -279,7 +292,36 @@ fn weight_install_verifies_sha256_and_supports_rollback() {
 }
 
 #[test]
+fn embedded_manifest_covers_every_required_net_on_the_current_game_build() {
+    let manifest = weights::default_manifest();
+    for id in weights::REQUIRED_NETS {
+        assert!(
+            manifest.nets.iter().any(|n| n.id == id),
+            "embedded manifest lacks {id}"
+        );
+    }
+    assert!(sts2_advisor::instinct_advisor::INSTINCT_GAME_VERSIONS.contains(&"v0.115.0"));
+    let fool = manifest.nets.iter().find(|n| n.id == "fool-v0115").unwrap();
+    assert_eq!(fool.game_version, "v0.115.0");
+}
+
+#[test]
 fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
+    for (version, character) in [
+        ("v0.111.0", "IRONCLAD"),
+        ("v0.114.0", "FOOL"),
+        ("v0.115.0", "IRONCLAD"),
+        ("v0.115.0", "SILENT"),
+        ("v0.115.0", "DEFECT"),
+        ("v0.115.0", "REGENT"),
+        ("v0.115.0", "NECROBINDER"),
+        ("v0.115.0", "FOOL"),
+    ] {
+        instinct_evaluates_reward_map_and_combat(version, character);
+    }
+}
+
+fn instinct_evaluates_reward_map_and_combat(version: &str, character: &str) {
     let Some(paths) = dev_weights_if_present() else {
         return;
     };
@@ -289,10 +331,10 @@ fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
     let reward_frame = json!({
         "session": "test-run-1",
         "screen": "reward",
-        "gameVersion": "v0.111.0",
+        "gameVersion": version,
         "map": sample_map(),
         "run": {
-            "character": "IRONCLAD",
+            "character": character,
             "players": 1,
             "act": 1,
             "floor": 1,
@@ -316,7 +358,7 @@ fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
     let reward_rec = engine.evaluate(&reward_frame, RlSearchMode::Fast, true);
     assert!(
         reward_rec.coverage.is_supported(),
-        "reward failed: {:?}",
+        "{version} {character} reward failed: {:?}",
         reward_rec
     );
     assert!(reward_rec.choice.is_some());
@@ -326,10 +368,10 @@ fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
     let map_frame = json!({
         "session": "test-run-1",
         "screen": "map",
-        "gameVersion": "v0.111.0",
+        "gameVersion": version,
         "map": sample_map(),
         "run": {
-            "character": "IRONCLAD",
+            "character": character,
             "players": 1,
             "act": 1,
             "floor": 0,
@@ -348,17 +390,21 @@ fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
         ]
     });
     let map_rec = engine.evaluate(&map_frame, RlSearchMode::Fast, true);
-    assert!(map_rec.coverage.is_supported(), "map failed: {:?}", map_rec);
+    assert!(
+        map_rec.coverage.is_supported(),
+        "{version} {character} map failed: {:?}",
+        map_rec
+    );
     assert!(matches!(map_rec.choice.as_deref(), Some("2,1" | "4,1")));
 
     // 3. Combat screen
     let combat_frame = json!({
         "session": "test-run-1",
         "screen": "combat",
-        "gameVersion": "v0.111.0",
+        "gameVersion": version,
         "map": sample_map(),
         "run": {
-            "character": "IRONCLAD",
+            "character": character,
             "players": 1,
             "act": 1,
             "floor": 1,
@@ -410,7 +456,7 @@ fn instinct_evaluates_card_reward_and_map_and_combat_when_weights_present() {
     let combat_rec = engine.evaluate(&combat_frame, RlSearchMode::Fast, true);
     assert!(
         combat_rec.coverage.is_supported(),
-        "combat failed: {:?}",
+        "{version} {character} combat failed: {:?}",
         combat_rec
     );
     assert!(combat_rec.choice.is_some());

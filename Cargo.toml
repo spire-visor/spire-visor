@@ -1,6 +1,6 @@
 [package]
 name = "spire-visor"
-version = "3.5.0"
+version = "3.6.0"
 edition = "2021"
 publish = false
 
@@ -15,8 +15,8 @@ tray-icon = "0.19"
 tempfile = "3"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "time", "net"] }
-sts2-advisor = { git = "https://github.com/tfriedel/spire-mentor.git", rev = "bdaa111ffd9ef42c33a8837c19222776d7e8f9e2" }
-sts2-e2e = { git = "https://github.com/tfriedel/spire-mentor.git", rev = "bdaa111ffd9ef42c33a8837c19222776d7e8f9e2" }
+sts2-advisor = { git = "https://github.com/tfriedel/spire-mentor.git", rev = "5ef4abfb6173f089ced47fa24728682773070fe8" }
+sts2-e2e = { git = "https://github.com/tfriedel/spire-mentor.git", rev = "5ef4abfb6173f089ced47fa24728682773070fe8" }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

@@ -172,6 +172,7 @@ public sealed partial class ObsEncoder
             PowerModel pw = pPws[i];
             if (pw is YahPower yah && yah.Amount > 0)
             {
+                // v0.115.0: YahPower triggers on every arrow dislodged (no longer once per turn).
                 ctx.YahArmed = true;
                 ctx.YahAmt += yah.Amount;
             }

@@ -41,7 +41,6 @@ MOD_EXTRA_CS = [
     "Shim/RunContext.cs",
     "src/Advisor/FrameSource.cs",
     "src/Decisions/CardSelect.cs",
-    "src/Decisions/Labels.cs",
     "src/Decisions/Rooms.cs",
     "src/Decisions/Scanner.cs",
     "src/Game/Capture.cs",
@@ -49,6 +48,26 @@ MOD_EXTRA_CS = [
     "src/Game/InputLog.cs",
     "src/Game/WinHistory.cs",
 ]
+
+# Spire Visor-owned files inside OBS_DEST (Korean labels), kept as they are across syncs.
+LOCAL_CS = ["src/Decisions/Labels.cs"]
+
+# Local patches reapplied on every sync; a missing anchor fails the sync instead of dropping the patch.
+HOST_TRANSFORMS = {
+    # The poison owner can leave combat while the preview is computed.
+    "SpireHost.Driver/HookCache.Previews.cs": [
+        (
+            "    public int PoisonDamageNextTurn(PoisonPower poison)\n    {\n",
+            "    public int PoisonDamageNextTurn(PoisonPower poison)\n    {\n"
+            "        var owner = poison.Owner;\n"
+            "        if (owner?.CombatState is not { } combat) return 0;\n",
+        ),
+        (
+            "ModifyDamage(poison.Owner.CombatState.RunState, poison.Owner.CombatState, poison.Owner, null,",
+            "ModifyDamage(combat.RunState, combat, owner, null,",
+        ),
+    ],
+}
 
 
 def sha256_lf(path: Path) -> str:
@@ -195,16 +214,19 @@ def sync_from_dir(upstream: Path):
     )
 
     # 2. Sync mods/SpireVisorBridge/src/SpireNetObs/ (read-only C# observation pipeline)
+    local_sources = {rel: (OBS_DEST / rel).read_bytes() for rel in LOCAL_CS}
     if OBS_DEST.exists():
         shutil.rmtree(OBS_DEST)
-    OBS_DEST.mkdir(parents=True, exist_ok=True)
+    for rel, data in local_sources.items():
+        (OBS_DEST / rel).parent.mkdir(parents=True, exist_ok=True)
+        (OBS_DEST / rel).write_bytes(data)
     obs_hashes = []
 
     host_src = upstream / "mod" / "HostSrc"
     for cs in sorted(host_src.rglob("*.cs")):
         rel = cs.relative_to(host_src).as_posix()
         dst = OBS_DEST / "HostSrc" / rel
-        h = copy_text_normalized(cs, dst)
+        h = copy_text_normalized(cs, dst, transforms=HOST_TRANSFORMS.get(rel))
         obs_hashes.append((f"HostSrc/{rel}", h))
 
     for rel in MOD_EXTRA_CS:

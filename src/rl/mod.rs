@@ -86,6 +86,9 @@ impl RlEngine {
         if let Some(fool114) = &paths.fool_v0114 {
             adv = adv.with_fool_v0114(fool114.clone());
         }
+        if let Some(fool115) = &paths.fool_v0115 {
+            adv = adv.with_fool_v0115(fool115.clone());
+        }
         Some(adv)
     }
 

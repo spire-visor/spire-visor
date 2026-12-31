@@ -800,10 +800,11 @@ internal sealed partial class HookCache
         }
         if (runGlobalHooks)
         {
-            num = ModifyDamage(card.Owner.RunState, card.CombatState, target, card.Owner.Creature, dv.BaseValue, dv.Props, card, null, ModifyDamageHookType.All, previewMode);
-            if (target != null)
+            Creature? effectiveTarget = dv.Props.HasFlag(ValueProp.IsAoe) ? null : target;
+            num = ModifyDamage(card.Owner.RunState, card.CombatState, effectiveTarget, card.Owner.Creature, dv.BaseValue, dv.Props, card, null, ModifyDamageHookType.All, previewMode);
+            if (effectiveTarget != null)
             {
-                num = PreviewDamageResultSum(card.Owner.RunState, card.CombatState, target, num, dv.Props, card.Owner.Creature, card);
+                num = PreviewDamageResultSum(card.Owner.RunState, card.CombatState, effectiveTarget, num, dv.Props, card.Owner.Creature, card);
             }
         }
         dv.PreviewValue = num;
